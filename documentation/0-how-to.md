@@ -27,6 +27,7 @@ relative_time_plus(
     round_mode='floor',
     duration=false,
     duration_unit='s',
+    relative=false,
 ) -> string
 ```
 
@@ -44,6 +45,7 @@ The macro follows these steps:
 3. It starts at the largest unit that is not zero, and takes up to `parts` units from there. Units that are zero are left out of the text, unless they are in `always_show`.
 4. It rounds the last unit using `round_mode`.
 5. It writes the result in the chosen `language`, joining the last two parts with the local word for "and".
+6. If `relative` is set, it adds "in ..." or "... ago" in that language.
 
 For example, a difference of 17 days, 2 hours and 35 minutes:
 
@@ -57,7 +59,7 @@ For example, a difference of 17 days, 2 hours and 35 minutes:
 
 ## Things to know
 
-* **No "ago" or "in".** The output is the same for a moment in the past or in the future. Add the words yourself, see [Examples](./5-examples.md#ago-or-in).
+* **No "ago" or "in" by default.** The output is the same for a moment in the past or in the future. Add [`relative=true`](./3-language.md#relative) to get "in ..." or "... ago".
 * **Updates once per minute.** Templates that use `now()` (which the macro does by default) are updated at the start of every minute, and whenever an entity used in the template changes. Showing seconds in a dashboard will therefore not count up every second.
 * **Parts are consecutive.** `parts=2` means "the largest unit and the one right after it". If that second unit is zero, it is dropped, so you may get fewer parts than you asked for. With 2 weeks and 3 hours, `parts=2` gives `2 weeks`, and `parts=3` gives `2 weeks and 3 hours`.
 
@@ -65,7 +67,7 @@ For example, a difference of 17 days, 2 hours and 35 minutes:
 
 1. [Input: what you can describe](./1-input.md) — `input`, `compare_date`, `time`, `duration`, `duration_unit`
 2. [Output: choosing and rounding units](./2-output.md) — `parts`, `not_use`, `always_show`, `round_mode`
-3. [Language and abbreviations](./3-language.md) — `language`, `abbr`
+3. [Language, abbreviations and relative output](./3-language.md) — `language`, `abbr`, `relative`
 4. [Errors and edge cases](./4-errors.md)
 5. [Examples](./5-examples.md)
 6. [Advanced: `time_split`](./6-time_split.md)

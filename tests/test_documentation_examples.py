@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from .conftest import add_entity, render, rtp, time_split
+from .conftest import add_entity, language_phrases, render, rtp, time_split
 
 UTC = timezone.utc
 NOW = datetime(2024, 1, 2, 12, 0, tzinfo=UTC)
@@ -427,3 +427,92 @@ def test_llms_txt_links_point_to_existing_files():
     for link in links:
         assert link.startswith(prefix), link
         assert (root / link[len(prefix):]).is_file(), link
+
+
+# ---------------------------------------------------------------------------
+# 3-language.md: relative option and instructions for contributors
+# ---------------------------------------------------------------------------
+
+def _language_doc() -> str:
+    return (DOCS / "3-language.md").read_text(encoding="utf-8")
+
+
+def _relative_rows():
+    section = _language_doc().split("### `relative`", 1)[1].split("***", 1)[0]
+    rows = re.findall(r"^\| `(\w+)` \| `(.+?)` \| `(.+?)` \|$", section, re.M)
+    assert len(rows) >= 6
+    return rows
+
+
+@pytest.mark.parametrize(("language", "past", "future"), _relative_rows())
+def test_relative_table(language, past, future):
+    diff = timedelta(days=2, hours=1)
+    assert rtp(NOW - diff, now=NOW, parts=2, relative=True, language=language) == past
+    assert rtp(NOW + diff, now=NOW, parts=2, relative=True, language=language) == future
+
+
+def test_relative_column_matches_macro():
+    marked = set(re.findall(r"^\| [^|]+ \| `(\w+)` \| `.+?` \| [^|]+ \| ✓ \|$", _language_doc(), re.M))
+    supported = {e["language"] for e in language_phrases() if "relative" in e["phrases"]}
+    assert marked == supported - {"dk"}
+
+
+def test_relative_values_table():
+    diff = timedelta(days=2, hours=1)
+    assert rtp(NOW - diff, now=NOW, parts=2) == "2 days and 1 hour"
+    assert rtp(NOW + diff, now=NOW, parts=2, relative="auto") == "in 2 days and 1 hour"
+    assert rtp(NOW + diff, now=NOW, parts=2, relative="past") == "2 days and 1 hour ago"
+    assert rtp(NOW - diff, now=NOW, parts=2, relative="future") == "in 2 days and 1 hour"
+
+
+def test_contributor_plural_table_matches_macro():
+    from .test_languages import REQUIRED_FORMS
+
+    rows = re.findall(r"^\| `(\w+)` \| (\d) \|", _language_doc(), re.M)
+    assert {rule: int(n) for rule, n in rows} == REQUIRED_FORMS
+
+
+@pytest.mark.parametrize(
+    ("rule", "forms", "numbers"),
+    [
+        ("latvian", ["a", "one", "many", "zero"], {1: "one", 21: "one", 11: "many", 5: "many", 0: "zero"}),
+        ("romanian", ["a", "one", "few", "other"], {1: "one", 0: "few", 19: "few", 101: "few", 20: "other"}),
+        ("slovenian", ["a", "one", "two", "few", "other"], {101: "one", 2: "two", 4: "few", 5: "other"}),
+        ("arabic", ["a", "zero", "one", "two", "few", "many", "other"],
+         {0: "zero", 1: "one", 2: "two", 3: "few", 11: "many", 100: "other"}),
+    ],
+)
+def test_contributor_plural_table_order(rule, forms, numbers):
+    """The order of the forms in the contributor table is the order the macro uses."""
+    source = (DOCS.parent / "relative_time_plus.jinja").read_text(encoding="utf-8")
+    for number, expected in numbers.items():
+        out = render(source + "{{- forms[_plural(n, rule)] -}}", now=NOW, forms=forms, n=number, rule=rule)
+        assert out.strip() == expected, (rule, number)
+
+
+def test_join_examples_in_contributor_docs():
+    assert rtp(NOW - timedelta(days=2, hours=1), now=NOW, parts=2) == "2 days and 1 hour"
+    assert rtp(NOW - timedelta(days=2, hours=1), now=NOW, parts=2, language="he") == "2 ימים ו-1 שעה"
+
+
+def test_german_relative_example_in_contributor_docs():
+    german = next(e for e in language_phrases() if e["language"] == "de")
+    assert german["phrases"]["relative"]["phrases"] == {
+        "year": ["J.", "Jahr", "Jahren"],
+        "month": ["M.", "Monat", "Monaten"],
+        "day": ["Tg.", "Tag", "Tagen"],
+    }
+
+
+def test_readme_relative_example():
+    add_entity("sensor.last_boot", (NOW - timedelta(hours=5, minutes=12, seconds=8)).isoformat())
+    assert tpl("{{ relative_time_plus('sensor.last_boot', parts=2, relative=true) }}") == (
+        "5 hours and 12 minutes ago"
+    )
+
+
+def test_examples_ago_or_in_with_relative():
+    add_entity("sensor.next_alarm", (NOW + timedelta(hours=7, minutes=30)).isoformat())
+    assert tpl("{{ relative_time_plus('sensor.next_alarm', parts=2, relative=true) }}") == (
+        "in 7 hours and 30 minutes"
+    )

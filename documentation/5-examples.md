@@ -16,7 +16,15 @@ Ready-to-use examples. Replace the entity IDs with your own. Every example start
 
 ## Ago or in
 
-The macro returns the same text for the past and the future. Compare with `now()` to add the right words:
+Use `relative=true`, and the macro adds "in" or "ago" for you:
+
+```jinja
+{% from 'relative_time_plus.jinja' import relative_time_plus %}
+{{ relative_time_plus('sensor.next_alarm', parts=2, relative=true) }}
+```
+→ `in 7 hours and 30 minutes`
+
+For a language without [relative phrases](./3-language.md#relative), or when you want other words, compare with `now()` yourself:
 
 ```jinja
 {% from 'relative_time_plus.jinja' import relative_time_plus %}

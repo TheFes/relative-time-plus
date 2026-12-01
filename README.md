@@ -26,6 +26,7 @@ Home Assistant already has `relative_time`, `time_since` and `time_until`. They 
 * **20 languages**, with correct plural forms and abbreviations
 * **Control over the units**: choose how many parts to show, skip units (like weeks), or always show units even when they are zero
 * **Rounding** of the last part (down, up, or to the nearest)
+* **"in ..." or "... ago"** with the correct grammar, like `vor 2 Tagen` or `před 5 minutami`
 * **Flexible input**: datetimes, date strings, timestamps, entity IDs, `timedelta` objects and durations (like `5025` seconds)
 
 ## Requirements
@@ -70,7 +71,14 @@ Then call it with the moment you want to describe. Everything else is optional.
 > [!TIP]
 > Always pass the optional settings by name (`parts=2`), not by position. That keeps your template readable and safe if the order of the parameters ever changes.
 
-The macro only describes the *size* of the difference. It returns the same text for a moment in the past and in the future, so add words like "ago" or "in" yourself. See [Examples](./documentation/5-examples.md#ago-or-in) for a ready-made pattern.
+By default the macro only describes the *size* of the difference, so the text is the same for the past and the future. Add `relative=true` to get "in ..." or "... ago":
+
+```jinja
+{{ relative_time_plus('sensor.last_boot', parts=2, relative=true) }}
+```
+→ `5 hours and 12 minutes ago`
+
+This is available in `cs`, `de`, `en`, `he`, `hu`, `nl`. See [`relative`](./documentation/3-language.md#relative) for the details.
 
 ## Parameters at a glance
 
@@ -83,6 +91,7 @@ The macro only describes the *size* of the difference. It returns the same text 
 | `round_mode` | `'floor'`, `'ceil'` or `'common'` | `'floor'` | How to round the last unit | [Output](./documentation/2-output.md#round_mode) |
 | `language` | language code | `'en'` | Output language | [Language](./documentation/3-language.md#language) |
 | `abbr` | boolean | `false` | Use abbreviated unit names | [Language](./documentation/3-language.md#abbr) |
+| `relative` | `false`, `true`, `'past'` or `'future'` | `false` | Add "in ..." or "... ago" | [Language](./documentation/3-language.md#relative) |
 | `compare_date` | datetime, string or number | `now()` | The moment to compare with | [Input](./documentation/1-input.md#compare_date) |
 | `time` | boolean | `true` | `false` compares dates only, ignoring the time | [Input](./documentation/1-input.md#time) |
 | `duration` | boolean | `false` | Treat a number as a duration instead of a timestamp | [Input](./documentation/1-input.md#duration) |
@@ -93,7 +102,7 @@ The macro only describes the *size* of the difference. It returns the same text 
 0. [How to use this macro](./documentation/0-how-to.md)
 1. [Input: what you can describe](./documentation/1-input.md)
 2. [Output: choosing and rounding units](./documentation/2-output.md)
-3. [Language and abbreviations](./documentation/3-language.md)
+3. [Language, abbreviations and relative output](./documentation/3-language.md)
 4. [Errors and edge cases](./documentation/4-errors.md)
 5. [Examples](./documentation/5-examples.md)
 6. [Advanced: `time_split`](./documentation/6-time_split.md)
@@ -106,4 +115,4 @@ Point it to [`llms.txt`](./llms.txt) or directly to [`documentation/llm-referenc
 
 `bg` `cs` `da` `de` `en` `es` `fi` `fr` `he` `hu` `it` `nb` `nl` `nn` `pl` `pt` `ru` `sv` `uk` `vi`
 
-See [Language and abbreviations](./documentation/3-language.md) for the full list with contributors, and for how to add your own language.
+See [Language, abbreviations and relative output](./documentation/3-language.md) for the full list with contributors, and for how to add your own language.

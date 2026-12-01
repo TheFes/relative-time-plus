@@ -30,7 +30,7 @@ In a template sensor you can use an `availability` template instead, see [Exampl
 |---|---|
 | Both moments are the same | `0` followed by the smallest unit in use, e.g. `0 seconds` |
 | The difference is smaller than the smallest unit in use | `0 minutes` with `not_use='sec, ms'`. With `round_mode='ceil'` it is `1 minute` |
-| `input` is in the future | Same text as for the past, see [Examples](./5-examples.md#ago-or-in) to add "in" or "ago" |
+| `input` is in the future | Same text as for the past, unless you use [`relative`](./3-language.md#relative) to add "in" or "ago" |
 | An unknown `language` | English output, no error |
 | An unknown unit name in `not_use` or `always_show` (like `'weeks'`) | Silently ignored |
 | An unknown `duration_unit` | The number is read as seconds |
