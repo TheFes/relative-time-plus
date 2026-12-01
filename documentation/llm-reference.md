@@ -76,7 +76,7 @@ Lists and comma separated strings are equivalent: `not_use=['week', 'ms']` = `no
 2. Split into units from large to small, skipping units in `not_use` (their value rolls into the next smaller unit).
 3. Start at the largest non-zero unit (or the largest unit in `always_show`), take `parts` consecutive units.
 4. Drop units with value 0, unless they are in `always_show`. Zero units still count towards `parts`.
-5. Round the last unit with `round_mode` (rounding up carries over).
+5. Round the last shown unit with `round_mode` (rounding up carries over). Months and years round against the real length of that calendar month or year.
 6. Join with `, ` and the language's word for "and" before the last part.
 
 ## Errors (returned as the output string)

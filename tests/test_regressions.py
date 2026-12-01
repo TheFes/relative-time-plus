@@ -223,3 +223,9 @@ def test_leap_day_anniversary_with_time():
     assert rtp("2024-02-29T15:00:00+00:00", compare_date="2025-03-01T10:00:00+00:00", parts=8) == (
         "1 year and 10 hours"
     )
+
+
+def test_documented_month_rounding_example():
+    # documentation/2-output.md: 1 month and 15 days in a 30 and a 31 day month
+    assert rtp("2023-05-01", compare_date="2023-06-16", time=False, round_mode="common") == "2 months"
+    assert rtp("2023-04-01", compare_date="2023-05-16", time=False, round_mode="common") == "1 month"

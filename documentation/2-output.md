@@ -110,6 +110,10 @@ How to round the last unit in the output, based on what is left after it:
 
 Rounding up carries over to larger units: 2 hours, 59 minutes and 40 seconds with `parts=2` and `round_mode='common'` gives `3 hours`.
 
+For months and years, the remainder is compared with the real length of that month or year, not with a fixed number of days. 1 month and 15 days rounds up to `2 months` when the month in question has 30 days, but stays `1 month` when it has 31 days.
+
+When `always_show` adds smaller units, rounding is applied to the last unit that is actually shown.
+
 `'ceil'` is a good choice for countdowns, so that "1 minute" is shown until the moment is really there, instead of "0 minutes" for the last 59 seconds.
 
 ### NAVIGATION
