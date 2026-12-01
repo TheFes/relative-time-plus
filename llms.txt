@@ -6,7 +6,7 @@ Key rules when writing templates with this macro:
 
 - Import the macro in every template that uses it.
 - Pass `input` first and all other parameters as keyword arguments (`parts=2`, `language='nl'`).
-- The output has no "ago" or "in"; it is the same for the past and the future.
+- By default the output has no "ago" or "in". Add `relative=true` for "in ..." / "... ago" (languages cs, de, en, he, hu, nl).
 - Entity IDs can be passed directly as `input` (`'sensor.last_boot'`), but not as `compare_date`.
 - A plain number is a UNIX timestamp; add `duration=true` and `duration_unit` for a length of time.
 - Setting `not_use` replaces the default `['millisecond']`; include `'ms'` when milliseconds are not wanted.
@@ -21,7 +21,7 @@ Key rules when writing templates with this macro:
 - [How to use](https://github.com/TheFes/relative-time-plus/blob/main/documentation/0-how-to.md): import, signature, how the output is built
 - [Input](https://github.com/TheFes/relative-time-plus/blob/main/documentation/1-input.md): `input`, `compare_date`, `time`, `duration`, `duration_unit`
 - [Output](https://github.com/TheFes/relative-time-plus/blob/main/documentation/2-output.md): unit names, `parts`, `not_use`, `always_show`, `round_mode`
-- [Language](https://github.com/TheFes/relative-time-plus/blob/main/documentation/3-language.md): `language`, `abbr`, supported languages
+- [Language](https://github.com/TheFes/relative-time-plus/blob/main/documentation/3-language.md): `language`, `abbr`, `relative`, supported languages, adding a language
 - [Errors](https://github.com/TheFes/relative-time-plus/blob/main/documentation/4-errors.md): error messages and edge cases
 - [Examples](https://github.com/TheFes/relative-time-plus/blob/main/documentation/5-examples.md): ready-to-use templates and YAML
 

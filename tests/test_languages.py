@@ -60,6 +60,25 @@ def test_language_structure(entry):
         assert all(isinstance(f, str) and f.strip() for f in forms), f"empty phrase in {unit}"
     assert phrases.get("combine", "").strip(), "missing combine"
     assert phrases.get("error", "").strip(), "missing error"
+    if "join" in phrases:
+        for field in ("{rest}", "{combine}", "{last}"):
+            assert field in phrases["join"], f"join misses {field}"
+
+
+@pytest.mark.parametrize(
+    "entry", [e for e in PHRASES if "relative" in e["phrases"]],
+    ids=[e["language"] for e in PHRASES if "relative" in e["phrases"]],
+)
+def test_relative_structure(entry):
+    rel = entry["phrases"]["relative"]
+    for direction in ("past", "future"):
+        assert rel.get(direction, "").count("{}") == 1, f"{direction} needs exactly one {{}}"
+    assert rel.get("apply_to", "all") in ("all", "last")
+    needed = REQUIRED_FORMS[entry["plural_form"]]
+    for key in ("phrases", "past_phrases", "future_phrases"):
+        for unit, forms in rel.get(key, {}).items():
+            assert unit in UNITS, f"unknown unit {unit} in relative.{key}"
+            assert len(forms) >= needed, f"relative.{key}.{unit} needs {needed} entries"
 
 
 def _check_documented(documented: set, where: str) -> None:
@@ -94,7 +113,10 @@ def test_every_language_renders_its_own_phrases(entry):
     assert p["combine"] in result
     assert result.startswith("2 ")
     abbr = rtp(ago(days=2, hours=1), now=NOW, parts=2, language=lang, abbr=True)
-    assert abbr == f"2 {p['day'][0]} {p['combine']} 1 {p['hour'][0]}"
+    join = p.get("join", "{rest} {combine} {last}")
+    assert abbr == join.format(
+        rest=f"2 {p['day'][0]}", combine=p["combine"], last=f"1 {p['hour'][0]}"
+    )
 
 
 @pytest.mark.parametrize(

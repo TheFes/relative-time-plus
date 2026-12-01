@@ -2,6 +2,8 @@
   set phrases to be used in the relative_time_period macro
   one list item per language, each time fraction contains a list with the short and several long forms of time units
   combine contains the text to combine the last time fraction, and error the text to display on wrong date input
+  optional: join (how the last time fraction is combined, default '{rest} {combine} {last}')
+  optional: relative (phrases for the relative option, see documentation/3-language.md)
   Plural forms for languages: https://www.gnu.org/software/gettext/manual/gettext.html#Plural-forms
   asian: ja, vi, ko
   english: en, de, nl, sv, da, no, nb, nn, fo, es, pt, it, bg, el, fi, et, he, eo, hu, tr, ca
@@ -31,6 +33,10 @@
       'millisecond': ['ms', 'millisecond', 'milliseconds'],
       'combine': 'and',
       'error': 'Invalid date input',
+      'relative': {
+        'past': '{} ago',
+        'future': 'in {}',
+      },
     }
   },
   {
@@ -111,6 +117,10 @@
       'millisecond': ['ms', 'milliseconde', 'milliseconden'],
       'combine': 'en',
       'error': 'Ongeldige datum',
+      'relative': {
+        'past': '{} geleden',
+        'future': 'over {}',
+      },
     }
   },
   {
@@ -143,6 +153,15 @@
       'millisecond': ['ms', 'Millisekunde', 'Millisekunden'],
       'combine': 'und',
       'error': 'Falsches Datum',
+      'relative': {
+        'past': 'vor {}',
+        'future': 'in {}',
+        'phrases': {
+          'year': ['J.', 'Jahr', 'Jahren'],
+          'month': ['M.', 'Monat', 'Monaten'],
+          'day': ['Tg.', 'Tag', 'Tagen'],
+        },
+      },
     }
   },
   {
@@ -222,7 +241,27 @@
       'second': ['sek', 'sekunda', 'sekundy', 'sekund'],
       'millisecond': ['ms', 'millisekunda', 'millisekundy', 'millisekund'],
       'combine': 'a',
-      'error': 'špatné datum'
+      'error': 'špatné datum',
+      'relative': {
+        'past': 'před {}',
+        'future': 'za {}',
+        'past_phrases': {
+          'year': ['rok', 'rokem', 'roky', 'lety'],
+          'month': ['měs', 'měsícem', 'měsíci', 'měsíci'],
+          'week': ['týd', 'týdnem', 'týdny', 'týdny'],
+          'day': ['d', 'dnem', 'dny', 'dny'],
+          'hour': ['hod', 'hodinou', 'hodinami', 'hodinami'],
+          'minute': ['min', 'minutou', 'minutami', 'minutami'],
+          'second': ['sek', 'sekundou', 'sekundami', 'sekundami'],
+          'millisecond': ['ms', 'millisekundou', 'millisekundami', 'millisekundami'],
+        },
+        'future_phrases': {
+          'hour': ['hod', 'hodinu', 'hodiny', 'hodin'],
+          'minute': ['min', 'minutu', 'minuty', 'minut'],
+          'second': ['sek', 'sekundu', 'sekundy', 'sekund'],
+          'millisecond': ['ms', 'millisekundu', 'millisekundy', 'millisekund'],
+        },
+      },
     }
   },
   {
@@ -325,16 +364,21 @@
     'language': 'he',
     'plural_form': 'english',
     'phrases': {
-      'year': ['שנה', 'שנה', 'שנים'],
-      'month': ['חודש', 'חודש', 'חודשים'],
-      'week': ['שבוע', 'שבוע', 'שבועות'],
-      'day': ['יום', 'יום', 'ימים'],
-      'hour': ['שעה', 'שעה', 'שעות'],
-      'minute': ['דקה', 'דקה', 'דקות'],
-      'second': ['שניה', 'שניה', 'שניות'],
+      'year': ["שנ'", 'שנה', 'שנים'],
+      'month': ["ח'", 'חודש', 'חודשים'],
+      'week': ["שב'", 'שבוע', 'שבועות'],
+      'day': ["י'", 'יום', 'ימים'],
+      'hour': ["שע'", 'שעה', 'שעות'],
+      'minute': ["ד'", 'דקה', 'דקות'],
+      'second': ["ש'", 'שניה', 'שניות'],
       'millisecond': ['מילי', 'מילישניה', 'מילישניות'],
-      'combine': 'ו',
+      'combine': 'ו-',
+      'join': '{rest} {combine}{last}',
       'error': 'תאריך לא חוקי',
+      'relative': {
+        'past': 'לפני {}',
+        'future': 'בעוד {}',
+      },
     }
   },
   {
@@ -351,6 +395,21 @@
       'millisecond': ['ms', 'ezredmásodperc', 'ezredmásodperc'],
       'combine': 'és',
       'error': 'Érvénytelen dátum',
+      'relative': {
+        'past': '{}',
+        'future': '{} múlva',
+        'apply_to': 'last',
+        'past_phrases': {
+          'year': ['é', 'éve', 'éve'],
+          'month': ['hó', 'hónapja', 'hónapja'],
+          'week': ['hét', 'hete', 'hete'],
+          'day': ['n', 'napja', 'napja'],
+          'hour': ['ó', 'órája', 'órája'],
+          'minute': ['p', 'perce', 'perce'],
+          'second': ['mp', 'másodperce', 'másodperce'],
+          'millisecond': ['ms', 'ezredmásodperce', 'ezredmásodperce'],
+        },
+      },
     }
   },
 ] -%}
@@ -494,11 +553,10 @@
 {%- set _select_units = _select_units_macro | as_function -%}
 
 {#
-  macro to split a timedelta in years, months, weeks, days, hours, minutes, seconds and milliseconds
-  used by the relative time plus macro, set up as a seperate macro so it can be reused
+  macro to convert the input (datetime, string, timestamp, entity, timedelta or duration)
+  and compare_date to datetimes, used by time_split and relative_time_plus
 #}
-{%- macro _time_split_macro(input, parts=8, compare_date=now(), not_use=[], always_show=['all'], time=true, round_mode='floor', duration=false, duration_unit='s', returns=none) -%}
-  {#- set defaults for input if not entered #}
+{%- macro _normalize_input_macro(input, compare_date, duration=false, duration_unit='s', returns=none) -%}
     {%- if input | typeof == 'timedelta' -%}
       {%- set date = utcnow() + input -%}
     {%- elif input is string and input is match('[a-z0-9_]+[.][a-z0-9_]+$') and input in states | map(attribute='entity_id') -%}
@@ -529,6 +587,18 @@
     {%- set date = date | default(input) -%}
     {%- set date = date if date is datetime else date | as_datetime('invalid') -%}
     {%- set compare_date = compare_date if compare_date is datetime else compare_date | as_datetime('invalid') -%}
+    {%- do returns(dict(date=date, compare_date=compare_date)) -%}
+{%- endmacro -%}
+
+{%- set _normalize_input = _normalize_input_macro | as_function -%}
+
+{#
+  macro to split a timedelta in years, months, weeks, days, hours, minutes, seconds and milliseconds
+  used by the relative time plus macro, set up as a seperate macro so it can be reused
+#}
+{%- macro _time_split_macro(input, parts=8, compare_date=now(), not_use=[], always_show=['all'], time=true, round_mode='floor', duration=false, duration_unit='s', returns=none) -%}
+    {%- set n = _normalize_input(input, compare_date, duration, duration_unit) -%}
+    {%- set date, compare_date = n.date, n.compare_date -%}
     {%- set time = time | bool(true) -%}
   {# 1: check if date input is correct #}
     {%- if date is datetime and compare_date is datetime -%}
@@ -644,13 +714,22 @@
 {%- set _plural = _plural_macro | as_function -%}
 
 {# macro to output a timedelta in a readable format #}
-{%- macro _relative_time_plus(input, parts=1, abbr=false, language='en', compare_date=now(), not_use=['millisecond'], always_show=[], time=true, round_mode='floor', duration=false, duration_unit='s', returns=none) -%}
+{%- macro _relative_time_plus(input, parts=1, abbr=false, language='en', compare_date=now(), not_use=['millisecond'], always_show=[], time=true, round_mode='floor', duration=false, duration_unit='s', relative=false, returns=none) -%}
   {#- select correct phrases bases on language input #}
     {%- set lang = _time_period_phrases | selectattr('language', 'eq', language) | first | default(_time_period_phrases | first) -%}
     {%- set phr, plural_form = lang.phrases, lang.plural_form -%}
     {%- set abbr = abbr | bool(false) -%}
+  {# convert input, and determine if the output should be relative (past or future) #}
+    {%- set n = _normalize_input(input, compare_date, duration, duration_unit) -%}
+    {%- set relative = 'auto' if relative in [true, 'true', 'on', 'auto'] else relative if relative in ['past', 'future'] else none -%}
+    {%- if relative == 'auto' and n.date is datetime and n.compare_date is datetime -%}
+      {%- set relative = 'future' if (n.date | as_local) > (n.compare_date | as_local) else 'past' -%}
+    {%- endif -%}
+    {%- set rel = phr.relative | default({}) if relative in ['past', 'future'] else {} -%}
+    {%- set rel_phrases = dict(phr, **(rel.phrases | default({}))) -%}
+    {%- set rel_phrases = dict(rel_phrases, **(rel[relative ~ '_phrases'] | default({}))) if rel else phr -%}
   {# split timedelta #}
-    {%- set time_parts = time_split(input, parts, compare_date, not_use, always_show, time, round_mode, duration, duration_unit) -%}
+    {%- set time_parts = time_split(n.date, parts, n.compare_date, not_use, always_show, time, round_mode) -%}
   {# check for error #}
     {%- if 'error' in time_parts -%}
       {%- set rtp_output = phr.error if time_parts.error == 'Invalid date input' else time_parts.error -%}
@@ -659,12 +738,15 @@
       {%- set ns = namespace(phrases=[]) -%}
       {%- for i in time_parts.keys()  -%}
         {%- set plural_variant = _plural(time_parts[i], plural_form) | int -%}
-        {%- set phr_form = phr[i][0] if abbr else phr[i][plural_variant] -%}
+        {%- set unit_phr = rel_phrases if loop.last or rel.apply_to | default('all') == 'all' else phr -%}
+        {%- set phr_form = unit_phr[i][0] if abbr else unit_phr[i][plural_variant] -%}
         {%- set phrase = '{} {}'.format(time_parts[i], phr_form) -%}
         {%- set ns.phrases = ns.phrases + [phrase] -%}
       {%- endfor -%}
     {#- join phrases in a string, using phr.combine for the last item #}
-      {%- set rtp_output = '{} {} {}'.format(ns.phrases[:-1] | join(', '), phr.combine, ns.phrases[-1]) if ns.phrases | count > 1 else ns.phrases | first -%}
+      {%- set join = phr.join | default('{rest} {combine} {last}') -%}
+      {%- set rtp_output = join.format(rest=ns.phrases[:-1] | join(', '), combine=phr.combine, last=ns.phrases[-1]) if ns.phrases | count > 1 else ns.phrases | first -%}
+      {%- set rtp_output = rel[relative].format(rtp_output) if rel and relative in rel else rtp_output -%}
     {%- endif -%}
     {% do returns(rtp_output) -%}
 {%- endmacro -%}

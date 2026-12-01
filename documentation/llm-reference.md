@@ -11,7 +11,7 @@ This page is a complete, compact reference for language models that write Home A
 1. Every template that calls the macro must import it first, in the same template:
    `{% from 'relative_time_plus.jinja' import relative_time_plus %}`
 2. Pass `input` first. Pass **all other parameters as keyword arguments** (`parts=2`), never by position.
-3. The output has **no direction words**. It is identical for past and future moments. Add "ago" / "in" yourself by comparing with `now()`.
+3. By default the output has **no direction words**: it is identical for past and future moments. Use `relative=true` for "in ..." / "... ago" (languages `cs` `de` `en` `he` `hu` `nl`). For other languages, add the words yourself by comparing with `now()`.
 4. Entity IDs can be passed directly as a string (`'sensor.last_boot'`). Do not wrap them in `states()` for `input`. For `compare_date`, entity IDs are **not** supported: use `states('...')`.
 5. A plain number is a UNIX timestamp. For a length of time as a number, add `duration=true` and `duration_unit`.
 6. Setting `not_use` **replaces** the default `['millisecond']`. Include `'ms'` in `not_use` whenever you set it and use a high `parts`, unless milliseconds are wanted.
@@ -23,7 +23,8 @@ This page is a complete, compact reference for language models that write Home A
 ```text
 relative_time_plus(input, parts=1, abbr=false, language='en', compare_date=now(),
                    not_use=['millisecond'], always_show=[], time=true,
-                   round_mode='floor', duration=false, duration_unit='s') -> str
+                   round_mode='floor', duration=false, duration_unit='s',
+                   relative=false) -> str
 ```
 
 ## Parameters
@@ -41,6 +42,7 @@ relative_time_plus(input, parts=1, abbr=false, language='en', compare_date=now()
 | `round_mode` | str | `'floor'` | `'floor'`, `'ceil'`, `'common'` | Rounding of the last shown unit. `common` = half up |
 | `duration` | bool | `false` | `true`, `false` | Treat a numeric `input` as a length of time |
 | `duration_unit` | str | `'s'` | `'d'`, `'h'`, `'min'`, `'s'`, `'ms'`, `'μs'` | Unit of a numeric duration. Unknown = seconds |
+| `relative` | bool or str | `false` | `false`, `true`/`'auto'`, `'past'`, `'future'` | Add "in ..." / "... ago". `true` compares `input` with `compare_date`; durations count as future, so use `'past'` for uptime. Languages without relative phrases: unchanged output |
 
 ### Unit names
 
@@ -78,6 +80,7 @@ Lists and comma separated strings are equivalent: `not_use=['week', 'ms']` = `no
 4. Drop units with value 0, unless they are in `always_show`. Zero units still count towards `parts`.
 5. Round the last shown unit with `round_mode` (rounding up carries over). Months and years round against the real length of that calendar month or year.
 6. Join with `, ` and the language's word for "and" before the last part.
+7. With `relative`, add "in ..." / "... ago" in the language (units may change form, e.g. `vor 2 Tagen`). Error messages are not changed.
 
 ## Errors (returned as the output string)
 
@@ -117,6 +120,12 @@ All examples assume now = 2024-01-02 12:00 UTC, local time zone UTC, and the imp
 | `relative_time_plus(now())` | `0 seconds` |
 | `relative_time_plus('not a date')` | `Invalid date input` |
 | `relative_time_plus('not a date', language='nl')` | `Ongeldige datum` |
+| `relative_time_plus(now() - timedelta(minutes=10), relative=true)` | `10 minutes ago` |
+| `relative_time_plus(now() + timedelta(hours=7, minutes=30), parts=2, relative=true)` | `in 7 hours and 30 minutes` |
+| `relative_time_plus(now() - timedelta(days=2, hours=1), parts=2, relative=true, language='nl')` | `2 dagen en 1 uur geleden` |
+| `relative_time_plus(now() - timedelta(days=2, hours=1), parts=2, relative=true, language='de')` | `vor 2 Tagen und 1 Stunde` |
+| `relative_time_plus(5025, duration=true, parts=2, relative='past')` | `1 hour and 23 minutes ago` |
+| `relative_time_plus('not a date', relative=true)` | `Invalid date input` |
 
 ## Common requests and the matching call
 
@@ -129,7 +138,9 @@ All examples assume now = 2024-01-02 12:00 UTC, local time zone UTC, and the imp
 | a number of minutes as text | `relative_time_plus(states('input_number.x'), duration=true, duration_unit='min', parts=2)` |
 | compact text for a dashboard | add `abbr=true` |
 | text in Dutch / German / ... | add `language='nl'` / `language='de'` / ... |
-| "in ..." / "... ago" | `{% set m = states('sensor.x') \| as_datetime %}{{ 'in ' if m > now() else '' }}{{ relative_time_plus(m, parts=2) }}{{ ' ago' if m <= now() else '' }}` |
+| "in ..." / "... ago" | `relative_time_plus('sensor.x', parts=2, relative=true)` (languages `cs` `de` `en` `he` `hu` `nl`) |
+| "in ..." / "... ago" in another language | `{% set m = states('sensor.x') \| as_datetime %}{{ 'in ' if m > now() else '' }}{{ relative_time_plus(m, parts=2) }}{{ ' ago' if m <= now() else '' }}` |
+| uptime as "... ago" | `relative_time_plus('sensor.uptime', parts=2, relative='past')` |
 
 ## Helper: `time_split`
 
