@@ -1,4 +1,7 @@
-"""The examples from README.md must keep producing the documented output."""
+"""Examples from earlier versions of README.md must keep producing the same output.
+
+The current documentation examples are tested in test_documentation_examples.py.
+"""
 from datetime import datetime, timedelta, timezone
 
 from .conftest import add_entity, rtp

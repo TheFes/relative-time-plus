@@ -2,8 +2,8 @@
 
 Stubs every Home Assistant template extension the macro uses, mirroring the
 behaviour of homeassistant/helpers/template.py:
-  - globals: now(), utcnow(), today_at(), timedelta(), states / states(), state_attr(),
-    is_state_attr(), iif()
+  - globals: now(), utcnow(), today_at(), timedelta(), states / states() /
+    states.<domain>.<object_id>, state_attr(), is_state_attr(), has_value(), iif()
   - filters: as_datetime, as_local, as_function, has_value, is_number, typeof,
     bool, round (HA's forgiving_round, which returns an int for precision 0)
   - tests:   datetime, list, match
@@ -204,14 +204,32 @@ class State:
     entity_id: str
     state: str
     attributes: dict = field(default_factory=dict)
+    last_changed: datetime | None = None
+
+    @property
+    def name(self) -> str:
+        return self.attributes.get("friendly_name", self.entity_id)
 
 
 STATES: dict[str, State] = {}
 
 
-def add_entity(entity_id: str, state, **attributes) -> None:
+def add_entity(entity_id: str, state, last_changed: datetime | None = None, **attributes) -> None:
     """Register a stub entity for states(), state_attr() and friends."""
-    STATES[entity_id] = State(entity_id, str(state), attributes)
+    STATES[entity_id] = State(entity_id, str(state), attributes, last_changed)
+
+
+class _Domain:
+    """`states.light`: iterable over a domain, `states.light.office` gives a State."""
+
+    def __init__(self, domain: str):
+        self._prefix = domain + "."
+
+    def __iter__(self):
+        return iter(s for s in _States() if s.entity_id.startswith(self._prefix))
+
+    def __getattr__(self, object_id):
+        return STATES[self._prefix + object_id]
 
 
 class _States:
@@ -223,6 +241,11 @@ class _States:
     def __call__(self, entity_id):
         st = STATES.get(entity_id)
         return st.state if st else "unknown"
+
+    def __getattr__(self, domain):
+        if domain.startswith("_"):
+            raise AttributeError(domain)
+        return _Domain(domain)
 
 
 def _state_attr(entity_id, attribute):
@@ -259,6 +282,7 @@ def make_env() -> jinja2.Environment:
         state_attr=_state_attr,
         is_state_attr=_is_state_attr,
         iif=_iif,
+        has_value=_has_value,
     )
     env.filters.update(
         as_datetime=_as_datetime,
@@ -303,6 +327,13 @@ def rtp(*args, now: datetime | None = None, **kwargs) -> str:
 def time_split(*args, now: datetime | None = None, **kwargs) -> dict:
     """Call time_split() and return its output dict."""
     return _render("time_split", args, kwargs, now)
+
+
+def render(source: str, now: datetime | None = None, **variables) -> str:
+    """Render a complete template, like the examples in the documentation."""
+    if now is not None:
+        set_now(now)
+    return make_env().from_string(source).render(**variables)
 
 
 def language_phrases() -> list[dict]:
