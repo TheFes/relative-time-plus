@@ -4,7 +4,7 @@ This page is a complete, compact reference for language models that write Home A
 
 ## Summary
 
-`relative_time_plus` is a Jinja macro for Home Assistant (2024.11 or newer), installed as a custom template (file `custom_templates/relative_time_plus.jinja`, usually via HACS). It returns a **string** describing the length of time between `input` and `compare_date` (default `now()`), for example `2 weeks, 3 days and 2 hours`. It supports 20 languages.
+`relative_time_plus` is a Jinja macro for Home Assistant (2024.11 or newer), installed as a custom template (file `custom_templates/relative_time_plus.jinja`, usually via the Home Assistant Marketplace, or HACS before 2026.11). It returns a **string** describing the length of time between `input` and `compare_date` (default `now()`), for example `2 weeks, 3 days and 2 hours`. It supports 20 languages.
 
 ## Rules for writing templates with this macro
 

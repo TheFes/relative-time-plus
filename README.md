@@ -34,9 +34,11 @@ Home Assistant already has `relative_time`, `time_since` and `time_until`. They 
 
 ## How to install
 
-This custom template is compatible with [HACS](https://hacs.xyz/), which means that you can easily download and manage updates for it.
+Relative Time Plus is available in the **Home Assistant Marketplace**, which is built into Home Assistant since 2026.11. Go to **Settings → Marketplace**, search for *Relative Time Plus* and install it. The Marketplace also keeps the macro up to date for you.
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=TheFes&repository=relative-time-plus&category=template)
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=TheFes&repository=relative-time-plus&category=template)
+
+On Home Assistant versions before 2026.11, you can install it the same way using [HACS](https://hacs.xyz/).
 
 For a manual install, copy the contents of [`relative_time_plus.jinja`](./relative_time_plus.jinja) to a file in your `custom_templates` folder. Then run the `homeassistant.reload_custom_templates` action to load it.
 
@@ -98,7 +100,7 @@ The macro only describes the *size* of the difference. It returns the same text 
 
 ### Using an AI assistant?
 
-Point it to [`documentation/llm-reference.md`](./documentation/llm-reference.md). That single page holds the complete signature, every parameter with its accepted values, the rules the macro follows and a set of verified examples, written so a language model can use the macro correctly.
+Point it to [`llms.txt`](./llms.txt) or directly to [`documentation/llm-reference.md`](./documentation/llm-reference.md). That single page holds the complete signature, every parameter with its accepted values, the rules the macro follows and a set of verified examples, written so a language model can use the macro correctly.
 
 ## Languages
 

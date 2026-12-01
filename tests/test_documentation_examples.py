@@ -412,3 +412,18 @@ class TestTimeSplit:
         end = (NOW + timedelta(hours=1, minutes=59, seconds=20)).isoformat()
         add_entity("sensor.washing_machine_end_time", end)
         assert tpl(source) == "01:59:20"
+
+
+# ---------------------------------------------------------------------------
+# llms.txt
+# ---------------------------------------------------------------------------
+
+def test_llms_txt_links_point_to_existing_files():
+    root = DOCS.parent
+    text = (root / "llms.txt").read_text(encoding="utf-8")
+    prefix = "https://github.com/TheFes/relative-time-plus/blob/main/"
+    links = re.findall(r"\]\((https?://[^)]+)\)", text)
+    assert links
+    for link in links:
+        assert link.startswith(prefix), link
+        assert (root / link[len(prefix):]).is_file(), link
