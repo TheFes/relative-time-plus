@@ -62,15 +62,24 @@ def test_language_structure(entry):
     assert phrases.get("error", "").strip(), "missing error"
 
 
-def test_readme_language_table_matches_macro():
-    readme = (Path(__file__).resolve().parent.parent / "README.md").read_text(encoding="utf-8")
-    documented = set(re.findall(r"^\|[^|]+\|`([a-z_A-Z]+)`\|", readme, re.MULTILINE))
-    assert documented, "language table not found in README"
+def _check_documented(documented: set, where: str) -> None:
+    assert documented, f"language list not found in {where}"
     missing_in_macro = documented - set(LANGUAGES)
-    assert not missing_in_macro, f"in README but not in macro: {missing_in_macro}"
+    assert not missing_in_macro, f"in {where} but not in macro: {missing_in_macro}"
     # 'dk' is kept as an alias of 'da' for backwards compatibility
-    missing_in_readme = set(LANGUAGES) - documented - {"dk"}
-    assert not missing_in_readme, f"in macro but not in README: {missing_in_readme}"
+    missing_in_docs = set(LANGUAGES) - documented - {"dk"}
+    assert not missing_in_docs, f"in macro but not in {where}: {missing_in_docs}"
+
+
+def test_documentation_language_table_matches_macro():
+    docs = (Path(__file__).resolve().parent.parent / "documentation" / "3-language.md").read_text(encoding="utf-8")
+    _check_documented(set(re.findall(r"^\| [^|]+ \| `([a-z_A-Z]+)` \| `.+?` \|", docs, re.MULTILINE)), "3-language.md")
+
+
+def test_readme_language_list_matches_macro():
+    readme = (Path(__file__).resolve().parent.parent / "README.md").read_text(encoding="utf-8")
+    section = readme.split("## Languages", 1)[1].split("\n## ", 1)[0]
+    _check_documented(set(re.findall(r"`([a-z]{2})`", section.splitlines()[2])), "README.md")
 
 
 # ---------------------------------------------------------------------------
