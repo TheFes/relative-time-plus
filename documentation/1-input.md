@@ -107,7 +107,7 @@ The unit of a numeric `input` when `duration=true`. An unknown unit is treated a
 ## Good to know
 
 * **Time zones and daylight saving time are handled.** Both moments are converted to your local time zone, and the real elapsed time is used. Across a daylight saving time change, the difference between 00:00 and 12:00 is correctly 11 or 13 hours.
-* **Years and months follow the calendar.** A month is not a fixed number of days: 15 January to 15 February is `1 month`, and so is 15 February to 15 March. A year counted from 29 February ends on 1 March in years without a leap day.
+* **Years and months follow the calendar.** A month is not a fixed number of days: 15 January to 15 February is `1 month`, and so is 15 February to 15 March. A year counted from 29 February ends on 1 March (at midnight) in years without a leap day.
 
 ### NAVIGATION
 [PREVIOUS: HOW TO USE](./0-how-to.md) | [CONTENTS](./0-how-to.md#contents) | [NEXT: OUTPUT](./2-output.md)
