@@ -174,3 +174,58 @@ class TestDstOtherPaths:
         start = datetime(2024, 3, 15, 12, 0, tzinfo=AMS)
         now = datetime(2024, 4, 15, 12, 0, tzinfo=AMS)
         assert rtp(start, now=now, parts=2) == "1 month"
+
+
+# ---------------------------------------------------------------------------
+# time_split refactor: rounding and month handling
+# ---------------------------------------------------------------------------
+
+def test_always_show_rounds_on_last_shown_part():
+    # rounding was applied to 'day' instead of the last shown part 'hour'
+    value = NOW - timedelta(days=17, hours=5, minutes=40)
+    assert rtp(value, now=NOW, parts=2, always_show=["day", "hr"], round_mode="common") == (
+        "17 days and 6 hours"
+    )
+
+
+def test_round_year_shown_by_always_show_below_one_year():
+    # raised "'ms_yrs' is undefined"
+    assert rtp(NOW - timedelta(days=100), now=NOW, always_show=["yr"], round_mode="ceil") == "1 year"
+
+
+@pytest.mark.parametrize("round_mode", ["common", "ceil"])
+def test_round_month_uses_real_month_length(round_mode):
+    # 1 month and 17 days: the shift to round up did not reach the next month
+    assert rtp("2023-12-17", compare_date="2024-02-03", time=False, round_mode=round_mode) == "2 months"
+
+
+MONTHS_ONLY = ["wk", "day", "hr", "min", "sec", "ms"]
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "floor", "common"),
+    [
+        # used the length of the compare_date month: 30 days < 31 gave '0 months'
+        ("2023-01-31", "2023-03-02", "1 month", "1 month"),
+        # raised "No first item, sequence was empty"
+        ("2024-01-31", "2024-02-29", "0 months", "1 month"),
+        ("2023-03-31", "2023-04-30", "0 months", "1 month"),
+    ],
+)
+def test_months_only(start, end, floor, common):
+    assert rtp(start, compare_date=end, time=False, not_use=MONTHS_ONLY) == floor
+    assert rtp(start, compare_date=end, time=False, not_use=MONTHS_ONLY, round_mode="common") == common
+
+
+def test_leap_day_anniversary_with_time():
+    # 29 February 15:00 + 1 year was 1 March 15:00, giving '1 year and -1 weeks'
+    assert rtp("2024-02-29T15:00:00+00:00", compare_date="2025-03-01T10:00:00+00:00", parts=3) == "1 year"
+    assert rtp("2024-02-29T15:00:00+00:00", compare_date="2025-03-01T10:00:00+00:00", parts=8) == (
+        "1 year and 10 hours"
+    )
+
+
+def test_documented_month_rounding_example():
+    # documentation/2-output.md: 1 month and 15 days in a 30 and a 31 day month
+    assert rtp("2023-05-01", compare_date="2023-06-16", time=False, round_mode="common") == "2 months"
+    assert rtp("2023-04-01", compare_date="2023-05-16", time=False, round_mode="common") == "1 month"
