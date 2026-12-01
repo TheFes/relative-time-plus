@@ -152,7 +152,7 @@ class TestAlwaysShow:
     def test_comma_separated_string(self):
         assert (
             rtp(ago(days=17), now=NOW, parts=2, always_show="day, hr")
-            == "2 weeks, 3 days and 0 hours"
+            == "17 days and 0 hours"
         )
 
 

@@ -1,8 +1,6 @@
 """The examples from README.md must keep producing the documented output."""
 from datetime import datetime, timedelta, timezone
 
-import pytest
-
 from .conftest import add_entity, rtp
 
 UTC = timezone.utc
@@ -50,12 +48,6 @@ def test_timestamp_sensor():
     assert rtp("sensor.ha_last_booted", now=NOW, parts=2) == "5 hours and 12 minutes"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="for an entity without device_class duration, the state is used as "
-    "a date and duration=true is ignored; the state 2.5 becomes a 1970 timestamp "
-    "('53 years and 3 months')",
-)
 def test_input_number_duration_in_hours():
     add_entity("input_number.hours_since_lunch", "2.5")
     result = rtp(
