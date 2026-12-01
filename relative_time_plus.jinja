@@ -372,11 +372,16 @@
 
 {%- set _abbr_to_full = _abbr_to_full_macro | as_function -%}
 
-{# macro to add years to a date(time); 29 February moves to 1 March in a non-leap year #}
+{#
+  macro to add years to a date(time)
+  29 February moves to 1 March (at midnight) in a non-leap year, so the result is
+  the first moment at which the number of years has fully passed
+#}
 {%- macro _add_years_macro(d, years, returns=none) -%}
   {%- set y = d.year + years -%}
   {%- set leap = (y % 4 == 0 and y % 100 != 0) or y % 400 == 0 -%}
   {%- if d.month == 2 and d.day == 29 and not leap -%}
+    {%- set d = d.replace(hour=0, minute=0, second=0, microsecond=0) if d is datetime else d -%}
     {%- do returns(d.replace(year=y, month=3, day=1)) -%}
   {%- else -%}
     {%- do returns(d.replace(year=y)) -%}
@@ -384,6 +389,36 @@
 {%- endmacro -%}
 
 {%- set _add_years = _add_years_macro | as_function -%}
+
+{#
+  macro to shift a date(time) a number of calendar months (negative to go back)
+  the day is clamped to the last day of the target month (31 March - 1 month = 29 February)
+#}
+{%- macro _shift_months_macro(d, months, returns=none) -%}
+  {%- set index = d.year * 12 + d.month - 1 + months -%}
+  {%- set first = d.replace(year=index // 12, month=index % 12 + 1, day=1) -%}
+  {%- set last_day = ((first + timedelta(days=31)).replace(day=1) - timedelta(days=1)).day -%}
+  {%- do returns(first.replace(day=[d.day, last_day] | min)) -%}
+{%- endmacro -%}
+
+{%- set _shift_months = _shift_months_macro | as_function -%}
+
+{#
+  macro to determine the first moment at which a number of months has passed since a date(time)
+  months are counted back from the later date, so when the day does not exist in the target month
+  (31 January + 1 month) the month is complete at the start of the next month (1 March 00:00)
+#}
+{%- macro _month_boundary_macro(d, months, returns=none) -%}
+  {%- set target = _shift_months(d, months) -%}
+  {%- if target.day == d.day -%}
+    {%- do returns(target) -%}
+  {%- else -%}
+    {%- set next_month = target + timedelta(days=1) -%}
+    {%- do returns(next_month.replace(hour=0, minute=0, second=0, microsecond=0) if next_month is datetime else next_month) -%}
+  {%- endif -%}
+{%- endmacro -%}
+
+{%- set _month_boundary = _month_boundary_macro | as_function -%}
 
 {#
   macro to determine the elapsed milliseconds between two dates or datetimes
@@ -401,6 +436,63 @@
 
 {%- set _elapsed_ms = _elapsed_ms_macro | as_function -%}
 
+{%- set _fixed_ms = dict(week=604800000, day=86400000, hour=3600000, minute=60000, second=1000, millisecond=1) -%}
+
+{#
+  macro to split the period between two normalized dates (or datetimes) in the given units
+  units which are not given roll down into the next lower unit
+  returns the values (floored) and the information needed for rounding:
+    years: number of full years, start: date_min plus those years
+    months: number of full months after start (excluding years converted to months)
+    rest: milliseconds left after the last unit
+#}
+{%- macro _split_macro(date_max, date_min, units, returns=none) -%}
+  {%- set years, months, start, end = 0, 0, date_min, date_max -%}
+  {%- if 'year' in units or 'month' in units -%}
+    {%- set years = date_max.year - date_min.year -%}
+    {%- set years = years - 1 if _add_years(date_min, years) > date_max else years -%}
+    {%- set start = _add_years(date_min, years) -%}
+  {%- endif -%}
+  {%- if 'month' in units -%}
+    {%- set months = (end.year - start.year) * 12 + end.month - start.month -%}
+    {%- set months = months - 1 if _shift_months(end, -months) < start else months -%}
+    {%- set end = _shift_months(end, -months) -%}
+  {%- endif -%}
+  {%- set ns = namespace(
+        rest=_elapsed_ms(end, start) | round(0),
+        output=dict(year=years, month=months + (0 if 'year' in units else years * 12))
+      )
+  -%}
+  {%- for unit in _fixed_ms if unit in units -%}
+    {%- set value = (ns.rest // _fixed_ms[unit]) | int -%}
+    {%- set ns.output = dict(ns.output, **{unit: value}) -%}
+    {%- set ns.rest = ns.rest - value * _fixed_ms[unit] -%}
+  {%- endfor -%}
+  {%- do returns(dict(
+        output=dict(ns.output.items() | selectattr('0', 'in', units)),
+        years=years,
+        months=months,
+        start=start,
+        rest=ns.rest
+      ))
+  -%}
+{%- endmacro -%}
+
+{%- set _split = _split_macro | as_function -%}
+
+{#
+  macro to determine which units to output, starting at the first unit with a value
+  (or the first always_show unit if that is higher), limited to the number of parts
+#}
+{%- macro _select_units_macro(output, always_show, parts, returns=none) -%}
+  {%- set keys = output.keys() | list -%}
+  {%- set first = output.items() | rejectattr('1', 'eq', 0) | map(attribute='0') | first | default(keys | last) -%}
+  {%- set first = keys | select('in', always_show + [first]) | first -%}
+  {%- do returns(keys[keys.index(first):][:parts]) -%}
+{%- endmacro -%}
+
+{%- set _select_units = _select_units_macro | as_function -%}
+
 {#
   macro to split a timedelta in years, months, weeks, days, hours, minutes, seconds and milliseconds
   used by the relative time plus macro, set up as a seperate macro so it can be reused
@@ -409,7 +501,7 @@
   {#- set defaults for input if not entered #}
     {%- if input | typeof == 'timedelta' -%}
       {%- set date = utcnow() + input -%}
-    {%- elif input in states | map(attribute='entity_id') -%}
+    {%- elif input is string and input is match('[a-z0-9_]+[.][a-z0-9_]+$') and input in states | map(attribute='entity_id') -%}
       {%- if input | has_value and is_state_attr(input, 'device_class', 'duration') -%}
         {%- set duration = true -%}
         {%- set duration_unit = state_attr(input, 'unit_of_measurement') -%}
@@ -438,151 +530,79 @@
     {%- set date = date if date is datetime else date | as_datetime('invalid') -%}
     {%- set compare_date = compare_date if compare_date is datetime else compare_date | as_datetime('invalid') -%}
     {%- set time = time | bool(true) -%}
-  {# create namespace to store debug data #}
-    {%- set debug = namespace(debug="") -%}
   {# 1: check if date input is correct #}
     {%- if date is datetime and compare_date is datetime -%}
     {# convert date input to local or date only #}
       {%- set date = date | as_local if time else (date | as_local).date() -%}
-      {%- set compare_date = compare_date | as_local if time else (compare_date | as_local).date() -%} 
+      {%- set compare_date = compare_date | as_local if time else (compare_date | as_local).date() -%}
     {# determine highest and lowest date #}
       {%- set date_max = [compare_date, date] | max -%}
       {%- set date_min = [compare_date, date] | min -%}
-    {#- set time periods in seconds #}
-      {%- set days_year = 365 + (1 if (compare_date.replace(month=3, day=1) - timedelta(days=1)).day == 29 else 0) -%}
-      {%- set days_month = ((compare_date.replace(day=20) + timedelta(days=20)).replace(day=1) - timedelta(days=1)).day -%}
-      {%- set dur = dict(
-                           year=days_year * 86400000,
-                           month=days_month * 86400000,
-                           week=604800000,
-                           day=86400000,
-                           hour=3600000,
-                           minute=60000,
-                           second=1000,
-                           millisecond=1,
-                          )
-      -%}
     {# make sure input for not_use and always_show is correct #}
+      {%- set all_units = ['year', 'month', 'week', 'day', 'hour', 'minute', 'second', 'millisecond'] -%}
       {%- if not not_use in [['millisecond'], []] -%}
         {%- set not_use = _abbr_to_full(not_use) -%}
       {%- endif -%}
-      {%- set not_use = not_use + ['hour', 'minute', 'second', 'millisecond' ] if not time else not_use -%} 
+      {%- set not_use = not_use + ['hour', 'minute', 'second', 'millisecond'] if not time else not_use -%}
       {%- if always_show in [['all'], 'all'] -%}
-        {%- set always_show = dur.keys() | list -%}
+        {%- set always_show = all_units -%}
       {%- elif always_show != [] -%}
-        {%- set always_show = _abbr_to_full(always_show) | reject('in' , not_use) | list -%}
+        {%- set always_show = _abbr_to_full(always_show) -%}
       {%- endif -%}
       {%- set always_show = always_show | reject('in', not_use) | list -%}
-      {%- set do_use = dur.keys() | reject('in', not_use) | list -%}
+      {%- set units = all_units | reject('in', not_use) | list -%}
       {%- set parts = [parts | int(1), always_show | count] | max -%}
-    {# determine number of milliseconds #}
-      {%- set ms = _elapsed_ms(date_max, date_min) | round(0, 'ceil')-%}
-    {# 2: Check if there are time parts to use, and if the number of milliseconds is more then the duration of the last time part to output #}
-      {%- if not do_use -%}
+    {# 2: check if there are time parts to use #}
+      {%- if not units -%}
         {%- set split_output = dict(error='No time parts left to output') -%}
-      {%- elif ms < dur[do_use|last] -%}
-        {%- set split_output = {do_use | last: (ms / dur[do_use|last]) | round(0, round_mode)} -%}
       {%- else -%}
-    {# check if it is needed to determine years #}
-      {%- if ms >= dur.day * 365 and not ('year' in not_use and 'month' in not_use) -%}
-        {#- set number of years, and set lowest date using this number of years #}
-          {%- set fmt = '%m%d%H%M%S%f' -%}
-          {%- set yrs = date_max.year - date_min.year - (1 if date_max.strftime(fmt) < date_min.strftime(fmt) else 0) -%}
-          {%- set date_min = _add_years(date_min, yrs) -%}
-          {%- set ms = _elapsed_ms(date_max, date_min) -%}
-          {%- set ms_yrs = ms -%}
-      {%- endif -%}
-      {%- set yrs = yrs | default(0) -%}
-      {# check if it is needed to determine months #}
-        {%- set check_mth =
-          ms >= dur.day * 28
-          and 'month' in do_use
-        -%}
-        {%- if check_mth -%}
-        {#- set numer of months, and set highest date using this number of months #}
-          {%- set ns = namespace(dm=date_max, mth=0) -%}
-          {%- set dmd = ns.dm.day -%}
-          {%- for m in range(1, 12) -%}
-              {%- set dmm, dmy = ns.dm.month, ns.dm.year -%}
-              {%- set day_max = (ns.dm.replace(day=1) - timedelta(days=1)).day -%}
-              {%- set dm = ns.dm.replace(
-                      month=12 if dmm == 1 else dmm - 1,
-                      year=dmy - 1 if dmm == 1 else dmy,
-                      day= [dmd, day_max] | min
-                      )
-              -%}
-              {%- if dm < date_min -%}
-                  {%- break -%}
-              {%- else -%}
-                  {%- set ns.mth = ns.mth + 1 -%}
-                  {%- set ns.dm = dm -%}
-              {%- endif -%}
-          {%- endfor -%}
-          {%- set date_max, mth = ns.dm, ns.mth -%}
+      {# split the period and select the units to output #}
+        {%- set split = _split(date_max, date_min, units) -%}
+        {%- set to_use = _select_units(split.output, always_show, units | count) -%}
+        {%- set to_output = to_use[:parts] -%}
+      {# make room for always_show units which did not fit, the dropped units roll down into the lower units #}
+        {%- set missing = always_show | reject('in', to_output) | list -%}
+        {%- if missing -%}
+          {%- set drop = (to_output | reject('in', always_show) | list)[missing | count * -1:]
+                         + (to_use | reject('in', to_output) | reject('in', always_show) | list) -%}
+          {%- set units = units | reject('in', drop) | list -%}
+          {%- set to_output = units | select('in', to_output + always_show) | list -%}
+          {%- set split = _split(date_max, date_min, units) -%}
         {%- endif -%}
-        {%- set mth = mth | default(0) -%}
-        {%- set mth = mth + yrs * 12 if 'year' in not_use else mth -%}
-        {#- set other time period variables #}
-          {%- set ms = (_elapsed_ms(date_max, date_min) + extra_days | default(0) * dur.day) | round(0) -%}
-          {%- set wks = (ms // dur.week) | int -%}
-          {%- set days = ((ms % dur.week // dur.day) + (wks * dur.week / dur.day if 'week' in not_use else 0)) | int -%}
-          {%- set hrs = ((ms % dur.day // dur.hour) + (days * dur.day / dur.hour if 'day' in not_use else 0)) | int -%}
-          {%- set min = ((ms % dur.hour // dur.minute) + (hrs * dur.hour / dur.minute if 'hour' in not_use else 0)) | int -%}
-          {%- set sec = ((ms % dur.minute // dur.second) + (min * dur.minute / dur.second if 'minute' in not_use else 0)) | int -%}
-          {%- set mis = ((ms % dur.second) | round + (sec * dur.second if 'second' in not_use else 0)) | int -%}
-        {# prepare dict with ouput #}
-          {%- set output = dict(year=yrs, month=mth | default(0), week=wks, day=days, hour=hrs, minute=min, second=sec, millisecond=mis) -%}
-          {%- set output = dict(output.items() | selectattr('0', 'in', do_use)) -%}
-          {%- set keys = output.keys() | list -%}
-          {%- set with_value = output.items() | rejectattr('1', 'eq', 0) | map(attribute='0') | list -%}
-          {%- set first = with_value | first | default('millisecond') -%}
-          {%- set first = keys | select('in', always_show | default([], true) + [first]) | first -%}
-          {%- set to_use = keys[keys.index(first):] -%}
-          {%- set to_output = to_use[:parts] -%}
-          {%- set last = dur.items() | selectattr('0', 'in', to_output) | map(attribute='0') | list | last | default('millisecond') -%}
-        {# 3: check if there is anything left to use #}
-          {%- if to_use -%}
-            {%- set to_output = to_use[:parts] -%}
-            {%- set always_return = to_output | last -%}
-          {# check if all values for always_show are included #}
-            {%- set as_check = always_show | reject('in', to_output) | list | count -%}
-            {%- if always_show and as_check > 0 -%}
-              {%- set to_reject = to_use | reject('in', to_output) | reject('in', always_show) | list -%}
-              {%- set not_use = not_use + (to_output | reject('in', always_show) | list)[as_check*-1:] + to_reject -%}
-              {%- set to_output = to_output | reject('in', not_use) | list  + always_show -%}
-              {%- set to_output = keys | select('in', to_output) | list + ['extra']-%}
-              {%- set output = time_split(date, parts, compare_date, not_use, always_show, time, round_mode) -%}
+      {# apply rounding on the last unit to output #}
+        {%- set last = to_output | last -%}
+        {%- if round_mode in ['common', 'ceil'] and last != 'millisecond' -%}
+          {%- if last in ['year', 'month'] -%}
+          {# calendar units: compare with the real length of this year or month #}
+            {%- if last == 'year' -%}
+              {%- set period_start = _add_years(date_min, split.years) -%}
+              {%- set period_end = _add_years(date_min, split.years + 1) -%}
+            {%- else -%}
+              {%- set period_start = _month_boundary(split.start, split.months) -%}
+              {%- set period_end = _month_boundary(split.start, split.months + 1) -%}
             {%- endif -%}
-
-          {# apply round if needed #}
-            {%- if round_mode in ['common', 'ceil'] and last != 'millisecond' -%}
-              {# determine first and last item with data #}
-                {%- set ms = ms_yrs if last == 'year' else ms -%}
-                {%- set remain = ms % dur[last] -%}
-                {%- set remain_part = remain / dur[last] -%}
-                {%- set to_round = 1 if remain_part >= 0.5 and round_mode == 'common' else remain_part | round(0, round_mode) -%}
-                {%- set sec_to_add = ((dur[last] + (dur.day if last in  ['year', 'month'] else 1) - remain) | round(0, 'ceil') * to_round) / 1000 -%}
-                {%- set date_max = [compare_date, date] | max -%}
-                {%- set date_max = (date_max.astimezone(utcnow().tzinfo) + timedelta(seconds=sec_to_add)) | as_local if time else date_max + timedelta(seconds=sec_to_add) -%}
-                {%- set date_min = [compare_date, date] | min -%}
-                {%- set output = time_split(date_max, parts, date_min, not_use, always_show, time, 'floor') -%}
-                {%- set output = dict(output.items() | selectattr('0', 'in', do_use)) -%}
-                {%- set keys = output.keys() | list -%}
-                {%- set with_value = output.items() | rejectattr('1', 'eq', 0) | map(attribute='0') | list -%}
-                {%- set first = with_value | first | default('millisecond') -%}
-                {%- set first = keys | select('in', always_show | default([], true) + [first]) | first -%}
-                {%- set to_use = keys[keys.index(first):] -%}
-                {%- set to_output = to_use[:parts] -%}
-            {%- endif -%}
-          {# output result #}
-            {%- set zero_values = output.items() | selectattr('1', 'eq', 0) | map(attribute='0') | list -%}
-            {%- set reject_list = zero_values | reject('in', always_show) | list -%}
-            {%- set split_output = dict(output.items() | selectattr('0', 'in', to_output) | rejectattr('0', 'in', reject_list), **dict(debug=debug.debug) if debug.debug else dict()) | default({always_return: 0}, true) -%}
+            {%- set fraction = _elapsed_ms(date_max, period_start) / _elapsed_ms(period_end, period_start) -%}
           {%- else -%}
-            {%- set split_output = dict(error='No time parts left to output') -%}
-          {%- endif -%} {# 3 #}
-      {%- endif -%} {# 2 #} 
-    {%- else -%} 
+          {# fixed units: the milliseconds in the units below the last unit #}
+            {%- set ns = namespace(rest=split.rest) -%}
+            {%- for unit in units[units.index(last) + 1:] -%}
+              {%- set ns.rest = ns.rest + split.output[unit] * _fixed_ms[unit] -%}
+            {%- endfor -%}
+            {%- set fraction = ns.rest / _fixed_ms[last] -%}
+            {%- set to_add = timedelta(milliseconds=_fixed_ms[last] - ns.rest) -%}
+            {%- set period_end = (date_max.astimezone(utcnow().tzinfo) + to_add) | as_local if time else date_max + to_add -%}
+          {%- endif -%}
+        {# when rounding up, split again up to the end of the period, so the value carries over into higher units #}
+          {%- if fraction > 0 and (round_mode == 'ceil' or fraction >= 0.5) -%}
+            {%- set split = _split(period_end, date_min, units) -%}
+            {%- set to_output = _select_units(split.output, always_show, parts) -%}
+          {%- endif -%}
+        {%- endif -%}
+      {# output result #}
+        {%- set reject_list = split.output.items() | selectattr('1', 'eq', 0) | map(attribute='0') | reject('in', always_show) | list -%}
+        {%- set split_output = dict(split.output.items() | selectattr('0', 'in', to_output) | rejectattr('0', 'in', reject_list)) | default({to_output | last: 0}, true) -%}
+      {%- endif -%} {# 2 #}
+    {%- else -%}
       {%- set split_output = dict(error='Invalid date input') -%}
     {%- endif -%} {# 1 #}
     {%- do returns(split_output) -%}
@@ -626,11 +646,8 @@
 {# macro to output a timedelta in a readable format #}
 {%- macro _relative_time_plus(input, parts=1, abbr=false, language='en', compare_date=now(), not_use=['millisecond'], always_show=[], time=true, round_mode='floor', duration=false, duration_unit='s', returns=none) -%}
   {#- select correct phrases bases on language input #}
-    {%- set phrases = _time_period_phrases -%}
-    {%- set languages = phrases | map(attribute='language') | list -%}
-    {%- set language = iif(language in languages, language, 'en') -%}
-    {%- set phr = phrases | selectattr('language', 'eq', language) | map(attribute='phrases') | list | first -%}
-    {%- set plural_form = phrases | selectattr('language', 'eq', language) | map(attribute='plural_form') | list | first -%}
+    {%- set lang = _time_period_phrases | selectattr('language', 'eq', language) | first | default(_time_period_phrases | first) -%}
+    {%- set phr, plural_form = lang.phrases, lang.plural_form -%}
     {%- set abbr = abbr | bool(false) -%}
   {# split timedelta #}
     {%- set time_parts = time_split(input, parts, compare_date, not_use, always_show, time, round_mode, duration, duration_unit) -%}
