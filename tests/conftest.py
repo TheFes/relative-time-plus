@@ -2,7 +2,7 @@
 
 Stubs every Home Assistant template extension the macro uses, mirroring the
 behaviour of homeassistant/helpers/template.py:
-  - globals: now(), today_at(), timedelta(), states / states(), state_attr(),
+  - globals: now(), utcnow(), today_at(), timedelta(), states / states(), state_attr(),
     is_state_attr(), iif()
   - filters: as_datetime, as_local, as_function, has_value, is_number, typeof,
     bool, round (HA's forgiving_round, which returns an int for precision 0)
@@ -72,6 +72,10 @@ def local_tz():
 
 def _now() -> datetime:
     return _CTX["now"].astimezone(_CTX["tz"])
+
+
+def _utcnow() -> datetime:
+    return _CTX["now"].astimezone(timezone.utc)
 
 
 def _today_at(value: str = "00:00") -> datetime:
@@ -248,6 +252,7 @@ def make_env() -> jinja2.Environment:
     )
     env.globals.update(
         now=_now,
+        utcnow=_utcnow,
         today_at=_today_at,
         timedelta=timedelta,
         states=_States(),

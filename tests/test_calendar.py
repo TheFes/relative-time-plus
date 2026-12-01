@@ -27,7 +27,8 @@ UTC = timezone.utc
         ("2023-01-03", "2024-01-02", 2, "11 months and 4 weeks"),
         # leap years
         ("2020-02-29", "2024-02-29", 3, "4 years"),
-        ("2020-02-29", "2024-02-28", 3, "3 years, 11 months and 4 weeks"),
+        # a 29 February anniversary passes on 1 March in a non-leap year
+        ("2020-02-29", "2024-02-28", 4, "3 years, 11 months, 3 weeks and 6 days"),
         ("2024-02-29", "2025-03-01", 2, "1 year"),
         ("2024-02-29", "2025-02-28", 2, "11 months and 4 weeks"),
     ],
